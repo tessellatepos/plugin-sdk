@@ -1,12 +1,84 @@
-name: Publish Plugin SDK
+name: Release Plugin SDK
 
+# Manual only: Actions -> Release Plugin SDK -> Run workflow (from main).
+# Keep this file name: npm's trusted publisher is registered against it.
 on:
-    release:
-        types: [created]
     workflow_dispatch:
+        inputs:
+            version:
+                description: Version to release, e.g. 0.0.3-alpha. If package.json differs, it is bumped and committed to main first.
+                required: true
+                type: string
+            prerelease:
+                description: Mark the GitHub release as a pre-release
+                required: false
+                type: boolean
+                default: false
+
+concurrency:
+    group: release
+    cancel-in-progress: false
 
 jobs:
+    # Verify the version, or bump package.json to it if it was forgotten.
+    prepare:
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        outputs:
+            sha: ${{ steps.bump.outputs.sha }}
+            version: ${{ steps.check.outputs.version }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 26
+
+            - name: Check version
+              id: check
+              env:
+                  VERSION: ${{ inputs.version }}
+              run: |
+                  version="${VERSION#v}"
+                  if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+                      echo "::error::'$VERSION' is not a semver version" >&2; exit 1
+                  fi
+                  if [[ "$version" == *nightly* ]]; then
+                      echo "::error::refusing to release a nightly version" >&2; exit 1
+                  fi
+                  if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+                      echo "::error::tag $version already exists" >&2; exit 1
+                  fi
+                  name="$(node -p "require('./package.json').name")"
+                  if [ -n "$(npm view "$name@$version" version --registry https://registry.npmjs.org/ 2>/dev/null)" ]; then
+                      echo "::error::$name@$version is already on npm" >&2; exit 1
+                  fi
+                  if grep -E '"@tessellatepos/[^"]+": *"[^"]*nightly' package.json; then
+                      echo "::error::package.json depends on a nightly @tessellatepos build" >&2; exit 1
+                  fi
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+
+            - name: Bump package.json if needed
+              id: bump
+              env:
+                  VERSION: ${{ steps.check.outputs.version }}
+              run: |
+                  current="$(node -p "require('./package.json').version")"
+                  if [ "$current" != "$VERSION" ]; then
+                      echo "::notice::package.json was $current, bumping to $VERSION"
+                      npm version "$VERSION" --no-git-tag-version
+                      git config user.name "github-actions[bot]"
+                      git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                      git commit -am "chore: release $VERSION"
+                      git push origin HEAD:main
+                  fi
+                  echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
     build:
+        needs: prepare
         runs-on: ubuntu-latest
         env:
             HUSKY: 0
@@ -14,6 +86,8 @@ jobs:
             pnpm_config_verify_deps_before_run: false
         steps:
             - uses: actions/checkout@v7
+              with:
+                  ref: ${{ needs.prepare.outputs.sha }}
             - uses: pnpm/setup@v2
               with:
                   version: 11.24.0
@@ -21,7 +95,7 @@ jobs:
                   require-lockfile: true
                   install: false
                   cache: true
-            - run: pnpm install --frozen-lockfile --ignore-scripts --config.minimumReleaseAgeExclude=@tessellatepos/sdk@0.0.3-alpha
+            - run: pnpm install --frozen-lockfile --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
             - run: pnpm lint
             - run: pnpm typecheck
             - run: pnpm run build
@@ -70,3 +144,21 @@ jobs:
               run: |
                   echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" > ~/.npmrc
                   npm publish ./*.tgz --registry https://npm.pkg.github.com/ --access public --tag latest
+
+    # Tag and release last, so a failed publish can simply be re-run.
+    github-release:
+        needs: [prepare, publish-npm, publish-gpr]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - env:
+                  GH_TOKEN: ${{ github.token }}
+                  VERSION: ${{ needs.prepare.outputs.version }}
+                  SHA: ${{ needs.prepare.outputs.sha }}
+                  PRERELEASE: ${{ inputs.prerelease }}
+              run: |
+                  flag=--latest
+                  [ "$PRERELEASE" = "true" ] && flag=--prerelease
+                  gh release create "$VERSION" -R "$GITHUB_REPOSITORY" \
+                      --target "$SHA" --title "$VERSION" --generate-notes $flag
