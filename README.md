@@ -37,9 +37,11 @@ UI mount points (`PluginUIMountPoint`):
 
 Register each page separately to give it a URL and navigation label. The empty
 path is the plugin index; other paths are below `/plugins/<name>/`. The
-`api/` and `assets/` subpaths are reserved (new API routes should start with
-`/api/`; legacy non-`/api/` routes still work with a deprecation warning unless
-they collide with `assets/` or a declared `tessellate.pagePaths` entry).
+`api/` and `assets/` subpaths are reserved. Staff API routes must start with
+`/api/` (served at `/plugins/<name>/api/...`); the host refuses to load a
+plugin whose route does not, or that collides with `assets/` or a declared
+`tessellate.pagePaths` entry. Member routes (`access: "member"`) are served at
+`/member/<name>/...` and are exempt.
 
 Declare the same page paths in `package.json` under `tessellate.pagePaths`
 (e.g. `["", "customers"]`) so the backend can check for API route collisions at
