@@ -3,10 +3,10 @@ import type { PluginApiMethod } from "@/types/pluginApiMounts.ts";
 import type { PluginApiClient } from "@/client/context.ts";
 
 /**
- * Creates a PluginApiClient scoped to a single plugin. All calls are
- * routed to `/plugins/:pluginName/:route` on the backend, where the
- * dispatcher only matches that plugin's own API mounts — a plugin
- * cannot reach another plugin's routes.
+ * Creates a PluginApiClient scoped to a single plugin. Calls are routed to
+ * `/plugins/:pluginName/<route>` on the backend (conventionally under
+ * `/plugins/:pluginName/api/...`), where the dispatcher only matches that
+ * plugin's own API mounts — a plugin cannot reach another plugin's routes.
  *
  * The route is sanitized to prevent path traversal (`..`) from escaping
  * the plugin's namespace.

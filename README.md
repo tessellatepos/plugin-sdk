@@ -35,6 +35,34 @@ UI mount points (`PluginUIMountPoint`):
 | `CUSTOMER_PANEL`                                                           | Panel beside the customer attached to the cart                       |
 | `DASHBOARD_WIDGET`                                                         | A card on the dashboard, for users who can read it                   |
 
+Register each page separately to give it a URL and navigation label. The empty
+path is the plugin index; other paths are below `/plugins/<name>/`. The
+`api/` and `assets/` subpaths are reserved (new API routes should start with
+`/api/`; legacy non-`/api/` routes still work with a deprecation warning unless
+they collide with `assets/` or a declared `tessellate.pagePaths` entry).
+
+Declare the same page paths in `package.json` under `tessellate.pagePaths`
+(e.g. `["", "customers"]`) so the backend can check for API route collisions at
+startup.
+
+```ts
+plugin.register("ui", {
+    mount: PluginUIMountPoint.PAGE,
+    path: "",
+    label: "Ledger",
+    component: LedgerPage,
+});
+plugin.register("ui", {
+    mount: PluginUIMountPoint.PAGE,
+    path: "customers",
+    label: "Customers",
+    component: CustomersPage,
+});
+```
+
+PAGE paths must be unique within a plugin; duplicate registrations are logged
+and ignored.
+
 Hooks run before an action and may change its input or block it; events run
 after and are fire-and-forget. Both receive a context as their last argument
 (see [Gateway](#gateway-principal-source-scopes-and-operations)).

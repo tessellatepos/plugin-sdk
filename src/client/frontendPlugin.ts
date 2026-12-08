@@ -1,5 +1,8 @@
 import type { PluginManifest } from "@/types/pluginManifest.ts";
-import type { PluginUIMountDefinition } from "@/types/pluginUIMounts.ts";
+import {
+    PluginUIMountPoint,
+    type PluginUIMountDefinition,
+} from "../types/pluginUIMounts.ts";
 
 /**
  * Client-side plugin instance, mirroring the server-side Plugin class but
@@ -17,6 +20,33 @@ export class FrontendPlugin {
 
     public register(kind: "ui", mount: PluginUIMountDefinition): void {
         if (kind !== "ui") return;
+        if (mount.mount === PluginUIMountPoint.PAGE) {
+            const path = normalizePagePath(mount.path);
+            const lower = path.toLowerCase();
+            if (lower === "api" || lower.startsWith("api/")) {
+                console.warn(
+                    `[tessellate] Plugin "${this.manifest.name}" PAGE path "${path}" uses the reserved API namespace; ignoring mount.`,
+                );
+                return;
+            }
+            if (lower === "assets" || lower.startsWith("assets/")) {
+                console.warn(
+                    `[tessellate] Plugin "${this.manifest.name}" PAGE path "${path}" uses the reserved assets namespace; ignoring mount.`,
+                );
+                return;
+            }
+            const duplicate = this.uiMounts.some(
+                (registered) =>
+                    registered.mount === PluginUIMountPoint.PAGE &&
+                    normalizePagePath(registered.path) === path,
+            );
+            if (duplicate) {
+                console.warn(
+                    `[tessellate] Plugin "${this.manifest.name}" registered duplicate PAGE path "${path}"; ignoring mount.`,
+                );
+                return;
+            }
+        }
         this.uiMounts.push(mount);
     }
 
@@ -28,4 +58,8 @@ export class FrontendPlugin {
     public getManifest(): PluginManifest {
         return this.manifest;
     }
+}
+
+function normalizePagePath(path?: string): string {
+    return (path ?? "").replace(/^\/+|\/+$/g, "");
 }

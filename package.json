@@ -41,6 +41,7 @@
     },
     "scripts": {
         "build": "tsup",
+        "test": "node --import jiti/register --test src/client/frontendPlugin.test.ts",
         "typecheck": "tsc --noEmit",
         "lint": "prettier --check . && eslint .",
         "lint:fix": "prettier . --write && eslint . --fix"

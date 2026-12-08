@@ -52,5 +52,12 @@ export interface PluginManifest {
          * owner can grant only these to credentials.
          */
         gatewayScopes?: string[];
+        /**
+         * Client PAGE mount paths declared by this plugin (relative to
+         * `/plugins/<name>/`, e.g. `""` for the root page or `"customers"`).
+         * Read by the backend on startup to reject legacy API routes that
+         * collide with the plugin's client pages.
+         */
+        pagePaths?: string[];
     };
 }
