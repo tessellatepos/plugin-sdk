@@ -8,6 +8,9 @@ on:
 jobs:
     check:
         runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: read
         env:
             HUSKY: 0
             # The install above already ran; skip pnpm's repeat check, which would re-apply the age policy.
@@ -21,7 +24,18 @@ jobs:
                   require-lockfile: true
                   install: false
                   cache: true
-            - run: pnpm install --frozen-lockfile --ignore-scripts --config.minimumReleaseAgeExclude=@tessellatepos/sdk@0.0.3-alpha
+            - run: pnpm install --frozen-lockfile --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
             - run: pnpm lint
+            # PRs and main build against the latest nightlies from main; release
+            # builds use the versions pinned in package.json.
+            - name: Use nightly @tessellatepos packages
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  # pnpm expands ${NODE_AUTH_TOKEN} itself, so the token never lands on disk.
+                  # shellcheck disable=SC2016
+                  printf '%s\n' '@tessellatepos:registry=https://npm.pkg.github.com' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> .npmrc
+                  pnpm add -E @tessellatepos/sdk@nightly --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
+                  pnpm ls @tessellatepos/sdk
             - run: pnpm typecheck
             - run: pnpm run build
