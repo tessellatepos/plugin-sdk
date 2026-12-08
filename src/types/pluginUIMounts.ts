@@ -5,14 +5,16 @@ export interface PluginUIMountDefinition {
     mount: PluginUIMountPoint;
     component: React.ComponentType<{ context: PluginContext }>;
     /**
-     * Name shown for mounts the host lists in navigation (SETTINGS_TAB).
-     * Falls back to the plugin name.
+     * Label shown in navigation for this mount. For PAGE mounts, this is the
+     * page's navigation label; it falls back to the plugin name.
      */
     label?: string;
     /**
-     * PAGE mounts only: the sub-path under /plugins/<pluginName>/ this page
-     * is served at (e.g. "ledger" → /plugins/<name>/ledger). Omit for the
-     * plugin's index page at /plugins/<name>.
+     * PAGE mounts only: the custom URL path under
+     * `/plugins/<pluginName>/<path>` where this page is served (for example,
+     * `"ledger"` gives `/plugins/<pluginName>/ledger`). Omit or use `""` for
+     * the plugin index page at `/plugins/<pluginName>`. Paths are unique per
+     * plugin and may not start with the reserved `api/` namespace.
      */
     path?: string;
 }

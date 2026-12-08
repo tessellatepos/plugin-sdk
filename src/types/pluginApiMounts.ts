@@ -2,6 +2,12 @@ import type { PluginServerContext } from "@/server/host/context.ts";
 import type { PluginGatewayOperation } from "@/types/gateway.ts";
 
 export interface PluginApiMountDefinition {
+    /**
+     * API route path relative to `/plugins/<pluginName>`. New routes should
+     * start with `/api/` so they cannot collide with PAGE URLs or `/assets/`.
+     * Legacy non-`/api/` routes still load with a deprecation warning unless
+     * they collide with `/assets/` or a path declared in `tessellate.pagePaths`.
+     */
     route: string;
     method: PluginApiMethod;
     /**
