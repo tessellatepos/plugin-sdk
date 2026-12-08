@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@tessellatepos/sdk':
-        specifier: 0.0.2-alpha
-        version: 0.0.2-alpha
+        specifier: 0.0.3-alpha
+        version: 0.0.3-alpha
       openapi-typescript:
         specifier: 7.13.0
         version: 7.13.0(typescript@5.9.3)
@@ -457,8 +457,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@tessellatepos/sdk@0.0.2-alpha':
-    resolution: {integrity: sha512-/ixFFFUB78oZwpkburHt09ZVI4+risDq80Wvl0+1O24tEhFtFg9qG1kQNStQMfAMvdPIV+Va5vieKwrT5bXp+Q==}
+  '@tessellatepos/sdk@0.0.3-alpha':
+    resolution: {integrity: sha512-lgbuajTvKLz4WOOPXA+7wV8FBCK6KVLPO+SWdmsXnjqtP8K07zLVzbN3Sx/T0LB5I8nDA3dr3+pu94bsXf6aYg==}
 
   '@types/estree@1.0.9':
     resolution: {integrity: sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==}
@@ -1478,7 +1478,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.63.5':
     optional: true
 
-  '@tessellatepos/sdk@0.0.2-alpha': {}
+  '@tessellatepos/sdk@0.0.3-alpha': {}
 
   '@types/estree@1.0.9': {}
 
