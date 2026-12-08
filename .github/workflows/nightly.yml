@@ -1,0 +1,63 @@
+name: Nightly Plugin SDK
+
+# Every merge to main publishes a nightly build to GitHub Packages under the
+# `nightly` dist-tag, built against (and depending on) the current
+# @tessellatepos/sdk nightly. Releases stay manual (npm-publish-github-packages.yml).
+on:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+concurrency:
+    group: nightly
+    cancel-in-progress: false
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        env:
+            HUSKY: 0
+            # The install above already ran; skip pnpm's repeat check, which would re-apply the age policy.
+            pnpm_config_verify_deps_before_run: false
+            NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        steps:
+            - uses: actions/checkout@v7
+            - uses: pnpm/setup@v2
+              with:
+                  version: 11.24.0
+                  runtime: node@26
+                  require-lockfile: true
+                  install: false
+                  cache: true
+            - run: pnpm install --frozen-lockfile --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
+            - run: pnpm lint
+
+            # Pin the published tarball to the exact sdk nightly it was built against.
+            - name: Use nightly @tessellatepos/sdk
+              run: |
+                  # pnpm expands ${NODE_AUTH_TOKEN} itself, so the token never lands on disk.
+                  # shellcheck disable=SC2016
+                  printf '%s\n' '@tessellatepos:registry=https://npm.pkg.github.com' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> .npmrc
+                  pnpm add -E @tessellatepos/sdk@nightly --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
+                  pnpm ls @tessellatepos/sdk
+
+            - run: pnpm typecheck
+            - run: pnpm run build
+
+            # <package.json version>[.|-]nightly.<run>.g<sha7>, e.g.
+            # 0.0.2-alpha2.nightly.12.gb13942b. The run number keeps nightlies
+            # ordered; the `g` keeps an all-digit sha a valid semver identifier.
+            - name: Set nightly version
+              run: |
+                  base="$(node -p "require('./package.json').version")"
+                  case "$base" in *-*) sep=.;; *) sep=-;; esac
+                  version="${base}${sep}nightly.${GITHUB_RUN_NUMBER}.g${GITHUB_SHA::7}"
+                  npm version "$version" --no-git-tag-version --allow-same-version
+                  sdk="$(node -p "require('./package.json').dependencies['@tessellatepos/sdk']")"
+                  echo "### Published \`@tessellatepos/plugin-sdk@$version\` (nightly, sdk $sdk)" >> "$GITHUB_STEP_SUMMARY"
+
+            - run: pnpm pack --pack-destination dist-pack
+            - run: npm publish ./dist-pack/*.tgz --registry https://npm.pkg.github.com/ --tag nightly
