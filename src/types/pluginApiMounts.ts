@@ -3,10 +3,12 @@ import type { PluginGatewayOperation } from "@/types/gateway.ts";
 
 export interface PluginApiMountDefinition {
     /**
-     * API route path relative to `/plugins/<pluginName>`. New routes should
-     * start with `/api/` so they cannot collide with PAGE URLs or `/assets/`.
-     * Legacy non-`/api/` routes still load with a deprecation warning unless
-     * they collide with `/assets/` or a path declared in `tessellate.pagePaths`.
+     * API route path relative to `/plugins/<pluginName>`. Staff routes must
+     * start with `/api/` so they cannot collide with PAGE URLs or `/assets/`;
+     * the host refuses to load a plugin otherwise, and also when a route
+     * collides with `/assets/` or a path declared in `tessellate.pagePaths`.
+     * Member routes (`access: "member"`) are served at `/member/<pluginName>`
+     * and are exempt.
      */
     route: string;
     method: PluginApiMethod;
