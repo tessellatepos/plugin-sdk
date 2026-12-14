@@ -12,6 +12,8 @@ export enum PluginPermission {
     ORDER = "ORDER",
     /** Contribute a payment processor via `plugin.register("paymentProcessor", ...)`. */
     PAYMENT = "PAYMENT",
+    /** Contribute a till tender via `plugin.register("tender", ...)`. */
+    TENDER = "TENDER",
 }
 
 export interface PluginPermissionProvider {
@@ -24,4 +26,5 @@ export interface PluginPermissionProvider {
     memberAuth: boolean;
     order: boolean;
     payment: boolean;
+    tender: boolean;
 }

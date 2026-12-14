@@ -53,6 +53,15 @@ export type {
     ExternalProfile,
 } from "@/server/host/auth.ts";
 
+export type {
+    PluginTenderType,
+    Tender,
+    TenderAuthorizeRequest,
+    TenderAuthorizeResult,
+    TenderReverseRequest,
+} from "@/server/host/tender.ts";
+export { assertTenderPermission } from "@/shared/tender.ts";
+
 export { PluginPermission } from "@/types/pluginPermissions.ts";
 export type { PluginPermissionProvider } from "@/types/pluginPermissions.ts";
 

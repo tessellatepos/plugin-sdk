@@ -33,3 +33,12 @@ export type {
     PaymentProcessor,
     RawWebhookRequest,
 } from "@/server/host/processor.ts";
+
+export { defineTender, validateTender } from "@/server/host/tender.ts";
+export type {
+    PluginTenderType,
+    Tender,
+    TenderAuthorizeRequest,
+    TenderAuthorizeResult,
+    TenderReverseRequest,
+} from "@/server/host/tender.ts";
