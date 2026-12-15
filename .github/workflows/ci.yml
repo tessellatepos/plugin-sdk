@@ -16,8 +16,10 @@ jobs:
             # The install above already ran; skip pnpm's repeat check, which would re-apply the age policy.
             pnpm_config_verify_deps_before_run: false
         steps:
-            - uses: actions/checkout@v7
-            - uses: pnpm/setup@v2
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2
               with:
                   version: 11.24.0
                   runtime: node@26
@@ -26,16 +28,29 @@ jobs:
                   cache: true
             - run: pnpm install --frozen-lockfile --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
             - run: pnpm lint
-            # PRs and main build against the latest nightlies from main; release
-            # builds use the versions pinned in package.json.
-            - name: Use nightly @tessellatepos packages
+            - run: node --test .github/scripts/*.test.mjs
+            - name: Resolve nightly packages
+              id: nightly
               env:
                   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  # pnpm expands ${NODE_AUTH_TOKEN} itself, so the token never lands on disk.
+                  node --input-type=module <<'NODE'
+                  import { resolveNightlies } from "./.github/scripts/nightly.mjs";
+                  const packages = await resolveNightlies(["sdk"], process.env.GITHUB_EVENT_NAME, process.env.NODE_AUTH_TOKEN);
+                  import { appendFileSync } from "node:fs";
+                  appendFileSync(process.env.GITHUB_OUTPUT, "packages=" + packages + "\n");
+                  NODE
+            - name: Install exact nightlies
+              if: steps.nightly.outputs.packages != ''
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  PACKAGES: ${{ steps.nightly.outputs.packages }}
+              run: |
+                  printf '%s\n' '@tessellatepos:registry=https://npm.pkg.github.com' >> .npmrc
                   # shellcheck disable=SC2016
-                  printf '%s\n' '@tessellatepos:registry=https://npm.pkg.github.com' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> .npmrc
-                  pnpm add -E @tessellatepos/sdk@nightly --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
+                  printf '%s\n' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> "$HOME/.npmrc"
+                  read -ra packages <<< "$PACKAGES"
+                  pnpm add -E "${packages[@]}" --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
                   pnpm ls @tessellatepos/sdk
             - run: pnpm typecheck
             - run: pnpm run build

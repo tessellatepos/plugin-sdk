@@ -13,19 +13,21 @@ concurrency:
     cancel-in-progress: false
 
 jobs:
-    publish:
+    build:
+        if: github.repository == 'tessellatepos/plugin-sdk' && github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
         permissions:
             contents: read
-            packages: write
+            packages: read
         env:
             HUSKY: 0
             # The install above already ran; skip pnpm's repeat check, which would re-apply the age policy.
             pnpm_config_verify_deps_before_run: false
-            NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         steps:
-            - uses: actions/checkout@v7
-            - uses: pnpm/setup@v2
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2
               with:
                   version: 11.24.0
                   runtime: node@26
@@ -35,15 +37,29 @@ jobs:
             - run: pnpm install --frozen-lockfile --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
             - run: pnpm lint
 
-            # Pin the published tarball to the exact sdk nightly it was built against.
-            - name: Use nightly @tessellatepos/sdk
+            - name: Resolve nightly packages
+              id: nightly
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  # pnpm expands ${NODE_AUTH_TOKEN} itself, so the token never lands on disk.
+                  node --input-type=module <<'NODE'
+                  import { resolveNightlies } from "./.github/scripts/nightly.mjs";
+                  const packages = await resolveNightlies(["sdk"], process.env.GITHUB_EVENT_NAME, process.env.NODE_AUTH_TOKEN);
+                  import { appendFileSync } from "node:fs";
+                  appendFileSync(process.env.GITHUB_OUTPUT, "packages=" + packages + "\n");
+                  NODE
+            - name: Install exact nightlies
+              if: steps.nightly.outputs.packages != ''
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  PACKAGES: ${{ steps.nightly.outputs.packages }}
+              run: |
+                  printf '%s\n' '@tessellatepos:registry=https://npm.pkg.github.com' >> .npmrc
                   # shellcheck disable=SC2016
-                  printf '%s\n' '@tessellatepos:registry=https://npm.pkg.github.com' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> .npmrc
-                  pnpm add -E @tessellatepos/sdk@nightly --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
+                  printf '%s\n' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> "$HOME/.npmrc"
+                  read -ra packages <<< "$PACKAGES"
+                  pnpm add -E "${packages[@]}" --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
                   pnpm ls @tessellatepos/sdk
-
             - run: pnpm typecheck
             - run: pnpm run build
 
@@ -55,9 +71,30 @@ jobs:
                   base="$(node -p "require('./package.json').version")"
                   case "$base" in *-*) sep=.;; *) sep=-;; esac
                   version="${base}${sep}nightly.${GITHUB_RUN_NUMBER}.g${GITHUB_SHA::7}"
-                  npm version "$version" --no-git-tag-version --allow-same-version
-                  sdk="$(node -p "require('./package.json').dependencies['@tessellatepos/sdk']")"
-                  echo "### Published \`@tessellatepos/plugin-sdk@$version\` (nightly, sdk $sdk)" >> "$GITHUB_STEP_SUMMARY"
-
+                  npm version "$version" --no-git-tag-version
             - run: pnpm pack --pack-destination dist-pack
-            - run: npm publish ./dist-pack/*.tgz --registry https://npm.pkg.github.com/ --tag nightly
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              with:
+                  name: nightly
+                  path: dist-pack/*.tgz
+                  if-no-files-found: error
+
+    publish:
+        if: github.repository == 'tessellatepos/plugin-sdk' && github.ref == 'refs/heads/main'
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        steps:
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+              with:
+                  name: nightly
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version: 26
+                  registry-url: https://npm.pkg.github.com
+                  scope: "@tessellatepos"
+            - run: npm publish ./*.tgz --registry https://npm.pkg.github.com/ --tag nightly
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
