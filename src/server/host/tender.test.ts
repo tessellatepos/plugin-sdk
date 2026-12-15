@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Order, Principal } from "@tessellatepos/sdk";
+import type { PluginServerContext } from "./context.ts";
 import { defineTender, validateTender } from "./tender.ts";
 import { PluginPermission } from "../../types/pluginPermissions.ts";
 import type { PluginManifest } from "../../types/pluginManifest.ts";
@@ -15,6 +16,7 @@ const manifest = (permissions: PluginPermission[]): PluginManifest => ({
 const order = { id: "o1" } as unknown as Order;
 const principal = { id: "p1" } as unknown as Principal;
 
+const ctx = { principal } as PluginServerContext;
 const ledger = new Map<string, number>();
 
 const tender = defineTender({
@@ -96,7 +98,12 @@ describe("validateTender", () => {
 
 describe("Tender contract", () => {
     it("authorizes and returns a reference", async () => {
-        const result = await tender.authorize({ order, principal, input: "1" });
+        const result = await tender.authorize({
+            order,
+            principal,
+            ctx,
+            input: "1",
+        });
         assert.deepEqual(result, { ok: true, reference: "ref-o1" });
     });
 
@@ -104,6 +111,7 @@ describe("Tender contract", () => {
         const result = await tender.authorize({
             order,
             principal,
+            ctx,
             input: "bad-pin",
         });
         assert.deepEqual(result, { ok: false, reason: "Wrong PIN" });
@@ -123,21 +131,22 @@ describe("Tender contract", () => {
             await asyncTender.authorize({
                 order,
                 principal,
+                ctx,
                 input: null,
                 customerId: "c1",
             }),
             { ok: true, reference: "acct-c1" },
         );
         assert.deepEqual(
-            await asyncTender.authorize({ order, principal, input: null }),
+            await asyncTender.authorize({ order, principal, ctx, input: null }),
             { ok: false, reason: "No customer" },
         );
     });
 
     it("reverses an authorization by reference", async () => {
-        await tender.authorize({ order, principal, input: "1" });
+        await tender.authorize({ order, principal, ctx, input: "1" });
         assert.ok(ledger.has("ref-o1"));
-        await tender.reverse({ order, reference: "ref-o1" });
+        await tender.reverse({ order, ctx, reference: "ref-o1" });
         assert.ok(!ledger.has("ref-o1"));
     });
 });

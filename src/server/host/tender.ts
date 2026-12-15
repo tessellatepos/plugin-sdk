@@ -1,6 +1,7 @@
 import type { Order, Principal } from "@tessellatepos/sdk";
 import type { PluginManifest } from "@/types/pluginManifest.ts";
 import { assertTenderPermission } from "../../shared/tender.ts";
+import type { PluginServerContext } from "./context.ts";
 
 /** How the host records a tender's payments. Neither type is cash. */
 export type PluginTenderType = "ACCOUNT" | "OTHER";
@@ -14,6 +15,8 @@ export interface TenderAuthorizeRequest {
     input: unknown;
     /** The customer attached to the order, when it has one. */
     customerId?: string;
+    /** The registering plugin's server context, with the same principal as above. */
+    ctx: PluginServerContext;
 }
 
 /**
@@ -35,6 +38,8 @@ export interface TenderReverseRequest {
     order: Order;
     /** The `reference` that `authorize` returned. */
     reference: string;
+    /** The registering plugin's context. Automatic reversals have a null principal. */
+    ctx: PluginServerContext;
 }
 
 /**

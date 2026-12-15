@@ -297,18 +297,32 @@ plugin.register(
         id: "acme-tab", // the plugin's name, or "<plugin name>-<suffix>"
         label: "House tab",
         type: "ACCOUNT", // or "OTHER"; never cash
-        async authorize({ order, principal, input, customerId }) {
-            const tab = await ledger.charge(customerId, order.id, input);
+        async authorize({ order, input, customerId, ctx }) {
+            const tab = await ledger.charge(
+                ctx.db,
+                customerId,
+                order.id,
+                input,
+            );
             return tab.ok
                 ? { ok: true, reference: tab.id }
                 : { ok: false, reason: "Tab limit reached" };
         },
-        async reverse({ order, reference }) {
-            await ledger.refund(reference);
+        async reverse({ reference, ctx }) {
+            await ledger.refund(ctx.db, reference);
         },
     }),
 );
 ```
+
+Both callbacks receive `ctx: PluginServerContext`, just like the plugin's API
+routes. The example passes `ctx.db` to the plugin's ledger helpers. They can
+use `ctx.db.table("charges")` to access a table the plugin registered, even
+before the first API request. The plugin's existing permissions still apply.
+
+During authorization, `ctx.principal` matches the request's `principal`.
+For a staff refund or cancellation it identifies the caller. When the host
+automatically reverses an approval, `ctx.principal` is null.
 
 Add a `TENDER` UI mount so the tender has an input screen (a PIN pad, a
 sign-in). It receives `{ context, order, submit }`; `submit(input)` hands the
@@ -331,7 +345,7 @@ The host guarantees that:
   decline.
 - `authorize` may be sync or async. `customerId` is set when the order has a
   customer.
-- `reverse({ order, reference })` runs on cancel or refund, with the
+- `reverse({ order, reference, ctx })` runs on cancel or refund, with the
   `reference` that `authorize` returned. The host deduplicates settlements
   (one per order and `reference`), but hook delivery is at-least-once: after
   a timeout or a crash the same `reverse` can arrive again. Make `reverse`
