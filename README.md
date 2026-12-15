@@ -4,13 +4,13 @@ Contract surface for Tessellate POS plugins: types, mount points, hooks and
 events, plus the build tooling plugins use and the helper the host uses to
 load them.
 
-| Entry                               | Used by                                     | Contents                                                                                           |
-| ----------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `@tessellatepos/plugin-sdk`         | Plugin client code                          | `PluginContext`, `PluginUIMountPoint`, `PluginApiMethod`, `FrontendPlugin`, database column types  |
-| `@tessellatepos/plugin-sdk/server`  | Plugin server entry                         | `ServerPlugin`, `PluginServerContext`, `hooks`, `events`, `defineAuthProvider`, `PaymentProcessor` |
-| `@tessellatepos/plugin-sdk/vite`    | Plugin `vite.config.ts`                     | `tessellatePlugin()`                                                                               |
-| `@tessellatepos/plugin-sdk/host`    | Tessellate frontend                         | `exposeSharedModules()`                                                                            |
-| `@tessellatepos/plugin-sdk/gateway` | Stores and integrations calling the gateway | `createGatewayClient`, `verifyWebhook`, `GatewayError`, the `tessellate-gateway` codegen CLI       |
+| Entry                               | Used by                                     | Contents                                                                                                                     |
+| ----------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `@tessellatepos/plugin-sdk`         | Plugin client code                          | `PluginContext`, `PluginUIMountPoint`, `PluginApiMethod`, `FrontendPlugin`, database column types                            |
+| `@tessellatepos/plugin-sdk/server`  | Plugin server entry                         | `ServerPlugin`, `PluginServerContext`, `hooks`, `events`, `defineAuthProvider`, `PaymentProcessor`, `Tender`, `defineTender` |
+| `@tessellatepos/plugin-sdk/vite`    | Plugin `vite.config.ts`                     | `tessellatePlugin()`                                                                                                         |
+| `@tessellatepos/plugin-sdk/host`    | Tessellate frontend                         | `exposeSharedModules()`                                                                                                      |
+| `@tessellatepos/plugin-sdk/gateway` | Stores and integrations calling the gateway | `createGatewayClient`, `verifyWebhook`, `GatewayError`, the `tessellate-gateway` codegen CLI                                 |
 
 ## Permissions, mounts and extension points
 
@@ -24,6 +24,7 @@ call.
 | `CUSTOMER`                                       | `ctx.getCustomer`, `ctx.findCustomers`, the customer hook and events, and `beforeInvoiceCreate` (all hold PII) |
 | `MEMBER_AUTH`                                    | `plugin.register("memberAuth", provider)`, `access: "member"` routes, `ctx.members` and the member events      |
 | `PAYMENT`                                        | `plugin.register("paymentProcessor", processor)`                                                               |
+| `TENDER`                                         | `plugin.register("tender", tender)` and the `TENDER` UI mount: a till tender such as a house account           |
 | `CART`, `CATALOG`, `CHECKOUT`, `DEVICE`, `ORDER` | The existing cart, catalog, checkout, device and order surfaces                                                |
 
 UI mount points (`PluginUIMountPoint`):
@@ -34,6 +35,7 @@ UI mount points (`PluginUIMountPoint`):
 | `AUTH_METHOD`                                                              | Login screen, for a sign-in method that needs its own UI (a PIN pad) |
 | `CUSTOMER_PANEL`                                                           | Panel beside the customer attached to the cart                       |
 | `DASHBOARD_WIDGET`                                                         | A card on the dashboard, for users who can read it                   |
+| `TENDER`                                                                   | A tender's input UI in "Select payment method" (see Tenders)         |
 
 Register each page separately to give it a URL and navigation label. The empty
 path is the plugin index; other paths are below `/plugins/<name>/`. The
@@ -234,7 +236,8 @@ When the plugin's UI is on another origin, the owner lists it in the
 
 A plugin can take payment online (PayPal, Adyen, a regional processor).
 Declare the `PAYMENT` permission and register a `PaymentProcessor` from the
-server entry:
+server entry. A processor serves online orders only; it cannot serve till
+orders (use a tender for those, see Tenders):
 
 ```ts
 plugin.register("paymentProcessor", {
@@ -278,6 +281,72 @@ The host guarantees that:
   processor returns from `handleWebhook` is validated before it is used.
 - Card data never passes through the host. A processor sends the shopper to a
   hosted page or invoice and reports the result by webhook.
+
+## Tenders
+
+A plugin can offer a way to pay at the till that moves no money, such as a
+house account. Declare the `TENDER` permission and register a `Tender` from
+the server entry:
+
+```ts
+import { defineTender } from "@tessellatepos/plugin-sdk/server";
+
+plugin.register(
+    "tender",
+    defineTender({
+        id: "acme-tab", // the plugin's name, or "<plugin name>-<suffix>"
+        label: "House tab",
+        type: "ACCOUNT", // or "OTHER"; never cash
+        async authorize({ order, principal, input, customerId }) {
+            const tab = await ledger.charge(customerId, order.id, input);
+            return tab.ok
+                ? { ok: true, reference: tab.id }
+                : { ok: false, reason: "Tab limit reached" };
+        },
+        async reverse({ order, reference }) {
+            await ledger.refund(reference);
+        },
+    }),
+);
+```
+
+Add a `TENDER` UI mount so the tender has an input screen (a PIN pad, a
+sign-in). It receives `{ context, order, submit }`; `submit(input)` hands the
+input to `authorize`:
+
+```tsx
+plugin.register("ui", {
+    mount: PluginUIMountPoint.TENDER,
+    tenderId: "acme-tab",
+    component: ({ order, submit }) => <PinPad onDone={(pin) => submit(pin)} />,
+});
+```
+
+The host guarantees that:
+
+- Without the `TENDER` permission the plugin fails to load. Hosts check with
+  `validateTender(manifest, tender)`, which also checks the id and `type`.
+- A successful `authorize` completes the order with the tender's `type`. A
+  decline leaves the order open and shows `reason`. A throw or a timeout is a
+  decline.
+- `authorize` may be sync or async. `customerId` is set when the order has a
+  customer.
+- `reverse({ order, reference })` runs on cancel or refund, with the
+  `reference` that `authorize` returned. Reversing the same `reference` twice
+  is the plugin's to survive; the host aims to call it once per settlement.
+
+`TENDER` is separate from `PAYMENT`. A payment processor takes payment online
+and cannot serve till orders; use a tender for those.
+
+### The `reference` and retries
+
+`authorize` returns a `reference` that names the settlement. For one order,
+a retried `authorize` that returns the same `reference` means the same
+settlement: the host does not reverse it twice and does not treat it as a
+second payment. A different `reference` is a distinct settlement. So derive
+the reference from something stable (the order id, plus a ledger entry id)
+and make `authorize` idempotent: if the order was already charged, return
+the existing reference instead of charging again.
 
 ## Gateway: principal, source, scopes and operations
 

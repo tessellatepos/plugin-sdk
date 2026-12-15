@@ -19,6 +19,12 @@ export interface TenderAuthorizeRequest {
 /**
  * The outcome of `Tender.authorize`. A decline carries a reason the host
  * shows to the cashier. A throw or a timeout counts as a decline.
+ *
+ * `reference` names the settlement. For one order, a retried `authorize`
+ * that returns the same `reference` is the same settlement: the host does
+ * not reverse it twice and does not count it as a second payment. A
+ * distinct `reference` is a distinct settlement. Derive it from stable
+ * data (the order id and your ledger entry) so a retry returns the same one.
  */
 export type TenderAuthorizeResult =
     { ok: true; reference: string } | { ok: false; reason: string };
@@ -44,7 +50,10 @@ export interface Tender {
     /** Shown in "Select payment method". */
     label: string;
     type: PluginTenderType;
-    /** May be async. Return a decline rather than throwing when you can. */
+    /**
+     * May be async. Return a decline rather than throwing when you can.
+     * Make it idempotent per order: see `TenderAuthorizeResult.reference`.
+     */
     authorize(
         req: TenderAuthorizeRequest,
     ): TenderAuthorizeResult | Promise<TenderAuthorizeResult>;
