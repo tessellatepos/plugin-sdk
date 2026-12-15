@@ -65,5 +65,10 @@ export { assertTenderPermission } from "@/shared/tender.ts";
 export { PluginPermission } from "@/types/pluginPermissions.ts";
 export type { PluginPermissionProvider } from "@/types/pluginPermissions.ts";
 
-export type { PluginUIMountDefinition } from "@/types/pluginUIMounts.ts";
+export type {
+    PluginUIMountBase,
+    PluginUIMountDefinition,
+    TenderMountDefinition,
+    TenderMountProps,
+} from "@/types/pluginUIMounts.ts";
 export { PluginUIMountPoint } from "@/types/pluginUIMounts.ts";

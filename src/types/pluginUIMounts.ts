@@ -1,8 +1,9 @@
 import type React from "react";
+import type { Order } from "@tessellatepos/sdk";
 import type { PluginContext } from "@/client/context.ts";
 
-export interface PluginUIMountDefinition {
-    mount: PluginUIMountPoint;
+export interface PluginUIMountBase {
+    mount: Exclude<PluginUIMountPoint, PluginUIMountPoint.TENDER>;
     component: React.ComponentType<{ context: PluginContext }>;
     /**
      * Label shown in navigation for this mount. For PAGE mounts, this is the
@@ -19,6 +20,31 @@ export interface PluginUIMountDefinition {
     path?: string;
 }
 
+/** Props the host passes to a `TENDER` mount's component. */
+export interface TenderMountProps {
+    context: PluginContext;
+    /** The order being paid. */
+    order: Order;
+    /**
+     * Hand the cashier's or customer's input (a PIN, a token) to the host,
+     * which passes it as `input` to the tender's `authorize`. Resolves once
+     * the host has an answer; a decline rejects with the plugin's reason.
+     */
+    submit(input: unknown): Promise<void>;
+}
+
+/** A tender's payment-selector UI. Needs the TENDER permission. */
+export interface TenderMountDefinition {
+    mount: PluginUIMountPoint.TENDER;
+    /** The `id` of the tender (registered on the server) this UI belongs to. */
+    tenderId: string;
+    component: React.ComponentType<TenderMountProps>;
+    label?: string;
+    path?: undefined;
+}
+
+export type PluginUIMountDefinition = PluginUIMountBase | TenderMountDefinition;
+
 export enum PluginUIMountPoint {
     PAGE = "page",
     CART_SIDEBAR = "cart-sidebar",
@@ -31,4 +57,6 @@ export enum PluginUIMountPoint {
     CUSTOMER_PANEL = "customer-panel",
     /** A card on the dashboard, shown to users who can read it. */
     DASHBOARD_WIDGET = "dashboard-widget",
+    /** A tender's UI in "Select payment method". Needs the TENDER permission. */
+    TENDER = "tender",
 }
