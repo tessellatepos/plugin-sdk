@@ -39,8 +39,10 @@ UI mount points (`PluginUIMountPoint`):
 
 A mount may set `order` (a number, lowest first, default 0; ties keep
 registration order) to control its position, for example in `CART_SIDEBAR`.
-Use it instead of CSS `order`. `context.orderId` is set for `CHECKOUT_FOOTER`
-mounts.
+Use it instead of CSS `order`. `order` sorts one plugin's own registrations;
+placing mounts from several plugins together is up to the host. A host that
+knows the order passes `context.orderId` to `CHECKOUT_FOOTER` mounts; it is
+optional, so handle `null` or a missing value.
 
 Register each page separately to give it a URL and navigation label. The empty
 path is the plugin index; other paths are below `/plugins/<name>/`. The
@@ -373,9 +375,11 @@ charging again.
 
 ## Failed API calls
 
-Calls through `context.api` that fail throw `PluginApiError`, with `status`
-and the parsed response `body` (the raw text when it is not JSON, `undefined`
-when empty).
+Calls through `context.api` that get a non-2xx HTTP response throw
+`PluginApiError`, with `status` and the parsed response `body` (the raw text
+when it is not JSON, `undefined` when the body is empty or unreadable).
+Network failures and invalid JSON in a successful response throw their
+original errors.
 
 ## Gateway: principal, source, scopes and operations
 

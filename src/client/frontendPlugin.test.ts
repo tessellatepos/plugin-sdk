@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { FrontendPlugin } from "./frontendPlugin.ts";
 import { createPluginApiClient, PluginApiError } from "./pluginApiClient.ts";
 import { PluginPermission } from "../types/pluginPermissions.ts";
-import { PluginUIMountPoint } from "../types/pluginUIMounts.ts";
+import {
+    PluginUIMountPoint,
+    type PluginUIMountBase,
+} from "../types/pluginUIMounts.ts";
 import type { PluginManifest } from "../types/pluginManifest.ts";
 
 const manifest: PluginManifest = {
@@ -154,11 +157,44 @@ describe("FrontendPlugin mount ordering", () => {
         const side = PluginUIMountPoint.CART_SIDEBAR;
         plugin.register("ui", { mount: side, label: "a", order: 5, component });
         plugin.register("ui", { mount: side, label: "b", order: 1, component });
-        plugin.get("ui");
+        const first = plugin.get("ui");
         plugin.register("ui", { mount: side, label: "c", order: 1, component });
+        // An earlier result is a snapshot, not a view of the stored list.
+        assert.deepEqual(
+            first.map((m) => m.label),
+            ["b", "a"],
+        );
         assert.deepEqual(
             plugin.get("ui").map((m) => m.label),
             ["b", "c", "a"],
+        );
+    });
+
+    it("keeps registration order once orders become equal", () => {
+        const plugin = new FrontendPlugin(manifest);
+        const component = () => null;
+        const side = PluginUIMountPoint.CART_SIDEBAR;
+        const a: PluginUIMountBase = {
+            mount: side,
+            label: "a",
+            order: 5,
+            component,
+        };
+        const b: PluginUIMountBase = {
+            mount: side,
+            label: "b",
+            order: 1,
+            component,
+        };
+        plugin.register("ui", a);
+        plugin.register("ui", b);
+        plugin.get("ui");
+        // If get() had sorted the stored list in place, b would now come first.
+        a.order = 0;
+        b.order = 0;
+        assert.deepEqual(
+            plugin.get("ui").map((m) => m.label),
+            ["a", "b"],
         );
     });
 });
