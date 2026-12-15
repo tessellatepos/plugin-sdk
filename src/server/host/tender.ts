@@ -22,7 +22,8 @@ export interface TenderAuthorizeRequest {
  *
  * `reference` names the settlement. For one order, a retried `authorize`
  * that returns the same `reference` is the same settlement: the host does
- * not reverse it twice and does not count it as a second payment. A
+ * not count it as a second payment or reverse it as a duplicate. Hook
+ * delivery is at-least-once, so `reverse` must also be idempotent. A
  * distinct `reference` is a distinct settlement. Derive it from stable
  * data (the order id and your ledger entry) so a retry returns the same one.
  */

@@ -23,7 +23,7 @@ export class FrontendPlugin {
         if (kind !== "ui") return;
         if (mount.mount === PluginUIMountPoint.TENDER) {
             assertTenderPermission(this.manifest);
-            if (!mount.tenderId) {
+            if (!mount.tenderId?.trim()) {
                 throw new Error(
                     `Plugin "${this.manifest.name}" registers a TENDER mount without a tenderId.`,
                 );

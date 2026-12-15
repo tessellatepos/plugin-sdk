@@ -117,4 +117,13 @@ describe("FrontendPlugin TENDER registration", () => {
             /without a tenderId/,
         );
     });
+
+    it("refuses a TENDER mount whose tenderId is only whitespace", () => {
+        const plugin = new FrontendPlugin(withTender);
+        assert.throws(
+            () => plugin.register("ui", { ...tenderMount, tenderId: "  " }),
+            /without a tenderId/,
+        );
+        assert.equal(plugin.get("ui").length, 0);
+    });
 });

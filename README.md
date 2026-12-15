@@ -332,8 +332,10 @@ The host guarantees that:
 - `authorize` may be sync or async. `customerId` is set when the order has a
   customer.
 - `reverse({ order, reference })` runs on cancel or refund, with the
-  `reference` that `authorize` returned. Reversing the same `reference` twice
-  is the plugin's to survive; the host aims to call it once per settlement.
+  `reference` that `authorize` returned. The host deduplicates settlements
+  (one per order and `reference`), but hook delivery is at-least-once: after
+  a timeout or a crash the same `reverse` can arrive again. Make `reverse`
+  idempotent, just like `authorize`.
 
 `TENDER` is separate from `PAYMENT`. A payment processor takes payment online
 and cannot serve till orders; use a tender for those.
@@ -342,11 +344,13 @@ and cannot serve till orders; use a tender for those.
 
 `authorize` returns a `reference` that names the settlement. For one order,
 a retried `authorize` that returns the same `reference` means the same
-settlement: the host does not reverse it twice and does not treat it as a
-second payment. A different `reference` is a distinct settlement. So derive
-the reference from something stable (the order id, plus a ledger entry id)
-and make `authorize` idempotent: if the order was already charged, return
-the existing reference instead of charging again.
+settlement: the host does not count it as a second payment and does not
+reverse it as a duplicate. Deduplication is the host's job; hook delivery
+can still repeat, so keep both hooks idempotent. A different `reference` is
+a distinct settlement. So derive the reference from something stable (the
+order id, plus a ledger entry id) and make `authorize` idempotent: if the
+order was already charged, return the existing reference instead of
+charging again.
 
 ## Gateway: principal, source, scopes and operations
 
