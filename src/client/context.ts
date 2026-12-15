@@ -37,4 +37,9 @@ export interface PluginContext {
     api: PluginApiClient;
     /** The customer attached to the current cart, if any. */
     customer?: Customer | null;
+    /**
+     * The id of the order being paid. Set for `CHECKOUT_FOOTER` mounts, and
+     * undefined elsewhere.
+     */
+    orderId?: string | null;
 }

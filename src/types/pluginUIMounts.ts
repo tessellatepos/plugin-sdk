@@ -18,6 +18,12 @@ export interface PluginUIMountBase {
      * plugin and may not start with the reserved `api/` namespace.
      */
     path?: string;
+    /**
+     * Sort position among mounts at the same place, lowest first (for
+     * example in the cart sidebar). Defaults to 0; ties keep registration
+     * order. Use it instead of CSS `order`.
+     */
+    order?: number;
 }
 
 /** Props the host passes to a `TENDER` mount's component. */
@@ -41,6 +47,7 @@ export interface TenderMountDefinition {
     component: React.ComponentType<TenderMountProps>;
     label?: string;
     path?: undefined;
+    order?: number;
 }
 
 export type PluginUIMountDefinition = PluginUIMountBase | TenderMountDefinition;

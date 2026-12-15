@@ -59,9 +59,12 @@ export class FrontendPlugin {
         this.uiMounts.push(mount);
     }
 
+    /** Mounts sorted by `order` (default 0); ties keep registration order. */
     public get(kind: "ui"): PluginUIMountDefinition[] {
         if (kind !== "ui") return [];
-        return this.uiMounts;
+        return [...this.uiMounts].sort(
+            (a, b) => (a.order ?? 0) - (b.order ?? 0),
+        );
     }
 
     public getManifest(): PluginManifest {
