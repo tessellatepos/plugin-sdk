@@ -44,11 +44,42 @@ describe("validateTender", () => {
         validateTender(manifest([PluginPermission.TENDER]), tender);
     });
 
-    it("rejects ids outside the plugin's namespace", () => {
+    describe("id namespace", () => {
         const m = manifest([PluginPermission.TENDER]);
-        assert.throws(() => validateTender(m, { ...tender, id: "other" }));
-        assert.throws(() => validateTender(m, { ...tender, id: "Tab" }));
-        validateTender(m, { ...tender, id: "tab-house" });
+        const idError = /must be "tab" or start with "tab-"/;
+
+        it("accepts the plugin name and a name-prefixed id", () => {
+            validateTender(m, { ...tender, id: "tab" });
+            validateTender(m, { ...tender, id: "tab-house" });
+        });
+
+        it("rejects an id outside the plugin's namespace", () => {
+            assert.throws(
+                () => validateTender(m, { ...tender, id: "other" }),
+                idError,
+            );
+        });
+
+        it("rejects an uppercase character in an otherwise valid id", () => {
+            assert.throws(
+                () => validateTender(m, { ...tender, id: "tab-House" }),
+                idError,
+            );
+        });
+
+        it("rejects a character outside a-z, 0-9, _ and -", () => {
+            assert.throws(
+                () => validateTender(m, { ...tender, id: "tab.house" }),
+                idError,
+            );
+        });
+
+        it("rejects a stray character after the plugin prefix", () => {
+            assert.throws(
+                () => validateTender(m, { ...tender, id: "tab-house.v2" }),
+                idError,
+            );
+        });
     });
 
     it("rejects tender types other than ACCOUNT and OTHER", () => {

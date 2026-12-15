@@ -24,4 +24,5 @@ jobs:
             - run: pnpm install --frozen-lockfile --ignore-scripts --config.minimumReleaseAgeExclude=@tessellatepos/sdk@0.0.3-alpha
             - run: pnpm lint
             - run: pnpm typecheck
+            - run: pnpm test
             - run: pnpm run build
