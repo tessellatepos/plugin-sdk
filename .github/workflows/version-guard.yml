@@ -1,0 +1,30 @@
+name: Version guard
+
+on:
+    pull_request:
+
+permissions:
+    contents: read
+
+jobs:
+    version-guard:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  # The pull request merge commit has the base and head as parents.
+                  fetch-depth: 2
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version: 26
+                  package-manager-cache: false
+            - name: Check the root package version
+              # Compare the merge commit with its base parent, not the PR
+              # head with the base: a branch cut before a release bump on the
+              # base would otherwise look like it changed the version.
+              run: |
+                  BASE_SHA=$(git rev-parse HEAD^1) HEAD_SHA=$(git rev-parse HEAD) \
+                      node .github/scripts/version-guard.mjs
+            - name: Test the version guard
+              run: node --test .github/scripts/version-guard.test.mjs

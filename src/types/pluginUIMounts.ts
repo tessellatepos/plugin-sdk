@@ -39,6 +39,19 @@ export interface TenderMountProps {
     submit(input: unknown): Promise<void>;
 }
 
+/** Props the host passes to a `TENDER` mount's component. */
+export interface TenderMountProps {
+    context: PluginContext;
+    /** The order being paid. */
+    order: Order;
+    /**
+     * Hand the cashier's or customer's input (a PIN, a token) to the host,
+     * which passes it as `input` to the tender's `authorize`. Resolves once
+     * the host has an answer; a decline rejects with the plugin's reason.
+     */
+    submit(input: unknown): Promise<void>;
+}
+
 /** A tender's payment-selector UI. Needs the TENDER permission. */
 export interface TenderMountDefinition {
     mount: PluginUIMountPoint.TENDER;
