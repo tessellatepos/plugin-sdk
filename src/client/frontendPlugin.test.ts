@@ -1,6 +1,7 @@
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { FrontendPlugin } from "./frontendPlugin.ts";
+import { PluginPermission } from "../types/pluginPermissions.ts";
 import { PluginUIMountPoint } from "../types/pluginUIMounts.ts";
 import type { PluginManifest } from "../types/pluginManifest.ts";
 
@@ -81,5 +82,48 @@ describe("FrontendPlugin PAGE registration", () => {
         } finally {
             mock.restoreAll();
         }
+    });
+});
+
+describe("FrontendPlugin TENDER registration", () => {
+    const tenderMount = {
+        mount: PluginUIMountPoint.TENDER as const,
+        tenderId: "loyalty",
+        component: () => null,
+    };
+    const withTender = {
+        ...manifest,
+        tessellate: { permissions: [PluginPermission.TENDER] },
+    };
+
+    it("refuses a TENDER mount without the TENDER permission", () => {
+        const plugin = new FrontendPlugin(manifest);
+        assert.throws(
+            () => plugin.register("ui", tenderMount),
+            /does not declare the TENDER permission/,
+        );
+    });
+
+    it("accepts a TENDER mount with the permission", () => {
+        const plugin = new FrontendPlugin(withTender);
+        plugin.register("ui", tenderMount);
+        assert.equal(plugin.get("ui").length, 1);
+    });
+
+    it("refuses a TENDER mount without a tenderId", () => {
+        const plugin = new FrontendPlugin(withTender);
+        assert.throws(
+            () => plugin.register("ui", { ...tenderMount, tenderId: "" }),
+            /without a tenderId/,
+        );
+    });
+
+    it("refuses a TENDER mount whose tenderId is only whitespace", () => {
+        const plugin = new FrontendPlugin(withTender);
+        assert.throws(
+            () => plugin.register("ui", { ...tenderMount, tenderId: "  " }),
+            /without a tenderId/,
+        );
+        assert.equal(plugin.get("ui").length, 0);
     });
 });

@@ -1,4 +1,5 @@
 import type { PluginManifest } from "@/types/pluginManifest.ts";
+import { assertTenderPermission } from "../shared/tender.ts";
 import {
     PluginUIMountPoint,
     type PluginUIMountDefinition,
@@ -20,6 +21,14 @@ export class FrontendPlugin {
 
     public register(kind: "ui", mount: PluginUIMountDefinition): void {
         if (kind !== "ui") return;
+        if (mount.mount === PluginUIMountPoint.TENDER) {
+            assertTenderPermission(this.manifest);
+            if (!mount.tenderId?.trim()) {
+                throw new Error(
+                    `Plugin "${this.manifest.name}" registers a TENDER mount without a tenderId.`,
+                );
+            }
+        }
         if (mount.mount === PluginUIMountPoint.PAGE) {
             const path = normalizePagePath(mount.path);
             const lower = path.toLowerCase();

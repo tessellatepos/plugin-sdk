@@ -3,6 +3,7 @@ import type { AuthProvider } from "@/server/host/auth.ts";
 import type { PluginDatabaseMount } from "@/types/pluginDatabaseMounts.ts";
 import type { MemberAuthProvider } from "@/server/host/member.ts";
 import type { PaymentProcessor } from "@/server/host/processor.ts";
+import type { Tender } from "@/server/host/tender.ts";
 import type { PluginManifest } from "@/types/pluginManifest.ts";
 import type { PluginTableHooks } from "@/server/host/tableHooks.ts";
 import type {
@@ -33,6 +34,12 @@ export interface ServerPlugin {
      * the host ships (such as "square").
      */
     register(kind: "paymentProcessor", processor: PaymentProcessor): void;
+    /**
+     * Adds a till tender (a house account, for example). Needs the TENDER
+     * permission, or the plugin fails to load. Its id must be the plugin's
+     * name or start with "<plugin name>-".
+     */
+    register(kind: "tender", tender: Tender): void;
 
     /**
      * Intercepts writes (insert, update, delete) to one of this plugin's
