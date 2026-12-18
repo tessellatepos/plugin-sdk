@@ -1,48 +1,119 @@
-name: Publish Plugin SDK
+name: Release Plugin SDK
 
+# Manual only: Actions -> Release Plugin SDK -> Run workflow (from main).
+# Keep this file name: npm's trusted publisher is registered against it.
 on:
-    release:
-        types: [created]
     workflow_dispatch:
+        inputs:
+            version:
+                description: Version to release, e.g. 0.0.3-alpha. If package.json differs, it is bumped and committed to main first.
+                required: true
+                type: string
+
+concurrency:
+    group: release
+    cancel-in-progress: false
 
 jobs:
+    # Verify the version, or bump package.json to it if it was forgotten.
+    prepare:
+        if: github.repository == 'tessellatepos/plugin-sdk' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        outputs:
+            sha: ${{ steps.bump.outputs.sha }}
+            version: ${{ steps.check.outputs.version }}
+            tag: ${{ steps.check.outputs.tag }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  fetch-depth: 0
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version: 26
+
+            - name: Check version
+              id: check
+              env:
+                  VERSION: ${{ inputs.version }}
+              run: |
+                  version="$VERSION"
+                  tag="$(node --input-type=module -e 'import { release } from "./.github/scripts/release.mjs"; console.log(release(process.env.VERSION).tag)')"
+                  echo "tag=$tag" >> "$GITHUB_OUTPUT"
+                  if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+                      echo "::error::tag $version already exists" >&2; exit 1
+                  fi
+                  name="$(node -p "require('./package.json').name")"
+                  if [ -n "$(npm view "$name@$version" version --registry https://registry.npmjs.org/ 2>/dev/null)" ]; then
+                      echo "::error::$name@$version is already on npm" >&2; exit 1
+                  fi
+                  if grep -E '"@tessellatepos/[^"]+": *"[^"]*nightly' package.json; then
+                      echo "::error::package.json depends on a nightly @tessellatepos build" >&2; exit 1
+                  fi
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+
+            - name: Bump package.json if needed
+              id: bump
+              env:
+                  VERSION: ${{ steps.check.outputs.version }}
+              run: |
+                  current="$(node -p "require('./package.json').version")"
+                  if [ "$current" != "$VERSION" ]; then
+                      echo "::notice::package.json was $current, bumping to $VERSION"
+                      npm version "$VERSION" --no-git-tag-version
+                      git config user.name "github-actions[bot]"
+                      git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                      git commit -am "chore: release $VERSION"
+                      git push origin HEAD:main
+                  fi
+                  echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
     build:
+        needs: prepare
+        permissions:
+            contents: read
         runs-on: ubuntu-latest
         env:
             HUSKY: 0
             # The install above already ran; skip pnpm's repeat check, which would re-apply the age policy.
             pnpm_config_verify_deps_before_run: false
         steps:
-            - uses: actions/checkout@v7
-            - uses: pnpm/setup@v2
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+                  ref: ${{ needs.prepare.outputs.sha }}
+            - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2
               with:
                   version: 11.24.0
                   runtime: node@26
                   require-lockfile: true
                   install: false
                   cache: true
-            - run: pnpm install --frozen-lockfile --ignore-scripts --config.minimumReleaseAgeExclude=@tessellatepos/sdk@0.0.3-alpha
+            - run: pnpm install --frozen-lockfile --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
             - run: pnpm lint
             - run: pnpm typecheck
             - run: pnpm run build
             - run: pnpm pack --pack-destination dist-pack
-            - uses: actions/upload-artifact@v7
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:
                   name: package
                   path: dist-pack/*.tgz
 
     # Same tarball goes to both registries, so they can never drift apart.
     publish-npm:
-        needs: build
+        needs: [prepare, build]
+        env:
+            DIST_TAG: ${{ needs.prepare.outputs.tag }}
         runs-on: ubuntu-latest
         permissions:
             contents: read
             id-token: write
         steps:
-            - uses: actions/download-artifact@v8
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
               with:
                   name: package
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26
             # Trusted publishing needs npm 11.5.1 or newer.
@@ -50,23 +121,44 @@ jobs:
             # No token: npm exchanges the workflow's OIDC identity for a
             # short-lived credential (configured on npmjs.com). The trusted publisher
             # can only stage; approve the staged version afterwards with 2FA.
-            - run: npm stage publish ./*.tgz --registry https://registry.npmjs.org/ --access public --tag latest
+            - run: npm stage publish ./*.tgz --registry https://registry.npmjs.org/ --access public --tag "$DIST_TAG"
 
     publish-gpr:
-        needs: build
+        needs: [prepare, build]
+        env:
+            DIST_TAG: ${{ needs.prepare.outputs.tag }}
         runs-on: ubuntu-latest
         permissions:
             contents: read
             packages: write
         steps:
-            - uses: actions/download-artifact@v8
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
               with:
                   name: package
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26
+                  registry-url: https://npm.pkg.github.com
+                  scope: "@tessellatepos"
             - env:
                   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" > ~/.npmrc
-                  npm publish ./*.tgz --registry https://npm.pkg.github.com/ --access public --tag latest
+                  npm publish ./*.tgz --registry https://npm.pkg.github.com/ --access public --tag "$DIST_TAG"
+
+    # Tag and release last, so a failed publish can simply be re-run.
+    github-release:
+        needs: [prepare, publish-npm, publish-gpr]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - env:
+                  GH_TOKEN: ${{ github.token }}
+                  VERSION: ${{ needs.prepare.outputs.version }}
+                  SHA: ${{ needs.prepare.outputs.sha }}
+                  DIST_TAG: ${{ needs.prepare.outputs.tag }}
+              run: |
+                  flag=--latest
+                  [ "$DIST_TAG" != "latest" ] && flag=--prerelease
+                  gh release create "$VERSION" -R "$GITHUB_REPOSITORY" \
+                      --target "$SHA" --title "$VERSION" --generate-notes $flag
