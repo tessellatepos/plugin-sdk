@@ -37,6 +37,13 @@ UI mount points (`PluginUIMountPoint`):
 | `DASHBOARD_WIDGET`                                                         | A card on the dashboard, for users who can read it                   |
 | `TENDER`                                                                   | A tender's input UI in "Select payment method" (see Tenders)         |
 
+A mount may set `order` (a number, lowest first, default 0; ties keep
+registration order) to control its position, for example in `CART_SIDEBAR`.
+Use it instead of CSS `order`. `order` sorts one plugin's own registrations;
+placing mounts from several plugins together is up to the host. A host that
+knows the order passes `context.orderId` to `CHECKOUT_FOOTER` mounts; it is
+optional, so handle `null` or a missing value.
+
 Register each page separately to give it a URL and navigation label. The empty
 path is the plugin index; other paths are below `/plugins/<name>/`. The
 `api/` and `assets/` subpaths are reserved. Staff API routes must start with
@@ -365,6 +372,14 @@ a distinct settlement. So derive the reference from something stable (the
 order id, plus a ledger entry id) and make `authorize` idempotent: if the
 order was already charged, return the existing reference instead of
 charging again.
+
+## Failed API calls
+
+Calls through `context.api` that get a non-2xx HTTP response throw
+`PluginApiError`, with `status` and the parsed response `body` (the raw text
+when it is not JSON, `undefined` when the body is empty or unreadable).
+Network failures and invalid JSON in a successful response throw their
+original errors.
 
 ## Gateway: principal, source, scopes and operations
 

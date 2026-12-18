@@ -3,6 +3,37 @@ import type { PluginApiMethod } from "@/types/pluginApiMounts.ts";
 import type { PluginApiClient } from "@/client/context.ts";
 
 /**
+ * Thrown by `PluginApiClient.call` when the route answers a non-2xx status.
+ * `body` is the parsed JSON response, the raw text when it is not JSON, or
+ * `undefined` when empty or unreadable.
+ */
+export class PluginApiError extends Error {
+    readonly status: number;
+    readonly body: unknown;
+
+    constructor(method: string, route: string, status: number, body: unknown) {
+        super(`Plugin API call failed: ${method} ${route} → ${status}`);
+        this.name = "PluginApiError";
+        this.status = status;
+        this.body = body;
+    }
+}
+
+async function readErrorBody(res: Response): Promise<unknown> {
+    try {
+        const text = await res.text();
+        if (text === "") return undefined;
+        try {
+            return JSON.parse(text);
+        } catch {
+            return text;
+        }
+    } catch {
+        return undefined;
+    }
+}
+
+/**
  * Creates a PluginApiClient scoped to a single plugin. Calls are routed to
  * `/plugins/:pluginName/<route>` on the backend (conventionally under
  * `/plugins/:pluginName/api/...`), where the dispatcher only matches that
@@ -61,8 +92,11 @@ export function createPluginApiClient(
             });
 
             if (!res.ok) {
-                throw new Error(
-                    `Plugin API call failed: ${method} ${route} → ${res.status}`,
+                throw new PluginApiError(
+                    method,
+                    route,
+                    res.status,
+                    await readErrorBody(res),
                 );
             }
 
