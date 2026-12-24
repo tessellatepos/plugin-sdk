@@ -22,8 +22,8 @@ export interface HookContext {
      */
     principal: Principal | null;
     /**
-     * The order's source name: the gateway credential's name for an online
-     * order, null for orders taken at a till.
+     * The order's source name, falling back to the calling gateway
+     * credential's name. Null when neither is available.
      */
     source: string | null;
 }
@@ -101,27 +101,37 @@ export const events = {
     invoiceCanceled: defineInvoiceEvent("invoiceCanceled"),
     invoiceRefunded: defineInvoiceEvent("invoiceRefunded"),
     customerCreated:
-        defineEvent<(customer: Customer) => void>("customerCreated"),
-    customerUpdated:
-        defineEvent<(customer: Customer, previous: Customer) => void>(
-            "customerUpdated",
+        defineEvent<(customer: Customer, ctx: EventContext) => void>(
+            "customerCreated",
         ),
+    customerUpdated:
+        defineEvent<
+            (customer: Customer, previous: Customer, ctx: EventContext) => void
+        >("customerUpdated"),
     customerDeleted:
-        defineEvent<(customerId: string) => void>("customerDeleted"),
+        defineEvent<(customerId: string, ctx: EventContext) => void>(
+            "customerDeleted",
+        ),
     /**
      * A member of this plugin joined (status "active" or "pending"). Only the
      * plugin that owns the member is called.
      */
-    memberCreated: defineEvent<(member: Member) => void>("memberCreated"),
+    memberCreated:
+        defineEvent<(member: Member, ctx: EventContext) => void>(
+            "memberCreated",
+        ),
     /** A member's status changed, e.g. approved or disabled. */
     memberUpdated:
-        defineEvent<(member: Member, previous: Member) => void>(
-            "memberUpdated",
-        ),
+        defineEvent<
+            (member: Member, previous: Member, ctx: EventContext) => void
+        >("memberUpdated"),
     /**
      * A member was deleted. The plugin should delete its own data about them.
      */
-    memberDeleted: defineEvent<(memberId: string) => void>("memberDeleted"),
+    memberDeleted:
+        defineEvent<(memberId: string, ctx: EventContext) => void>(
+            "memberDeleted",
+        ),
 };
 
 function defineInvoiceEvent(name: string) {
