@@ -53,5 +53,16 @@ jobs:
                   pnpm add -E "${packages[@]}" --ignore-scripts '--config.minimumReleaseAgeExclude=@tessellatepos/*'
                   pnpm ls @tessellatepos/sdk
             - run: pnpm typecheck
+            # Exercise the real host without installing the backend.
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  repository: tessellatepos/backend
+                  ref: 2b04096426fd28b9db8445823bd5b31299cb2a20
+                  persist-credentials: false
+                  path: .test-host
+                  sparse-checkout: src/services/tenders/registry.ts
+                  sparse-checkout-cone-mode: false
             - run: pnpm test
+              env:
+                  TESSELLATE_BACKEND: .test-host
             - run: pnpm run build
