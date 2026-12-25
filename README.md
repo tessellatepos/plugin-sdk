@@ -78,10 +78,26 @@ Hooks run before an action and may change its input or block it; events run
 after and are fire-and-forget. Both receive a context as their last argument
 (see [Gateway](#gateway-principal-source-scopes-and-operations)).
 
-| Kind   | Names                                                                                                                                                                                                                                                                                     |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hooks  | `beforeOrderCreate`, `beforeCheckout`, `beforePayment`, `beforeCustomerSave`, `beforeInvoiceCreate`                                                                                                                                                                                       |
-| Events | `orderCreated`, `paymentCompleted`, `orderCancelled`, `invoiceCreated`, `invoiceSent`, `invoiceViewed`, `invoicePaid`, `invoiceOverdue`, `invoiceCanceled`, `invoiceRefunded`, `customerCreated`, `customerUpdated`, `customerDeleted`, `memberCreated`, `memberUpdated`, `memberDeleted` |
+The hooks are `beforeOrderCreate`, `beforeCheckout`, `beforePayment`,
+`beforeCustomerSave` and `beforeInvoiceCreate`.
+
+| Event                                                                                                                   | Listener arguments in order                                 |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `orderCreated`                                                                                                          | `order: Order, ctx: EventContext`                           |
+| `paymentCompleted`                                                                                                      | `order: Order, method: TenderType, ctx: EventContext`       |
+| `orderCancelled`                                                                                                        | `order: Order, ctx: EventContext`                           |
+| `invoiceCreated`, `invoiceSent`, `invoiceViewed`, `invoicePaid`, `invoiceOverdue`, `invoiceCanceled`, `invoiceRefunded` | `invoice: OnlinePayment, order: Order, ctx: EventContext`   |
+| `customerCreated`                                                                                                       | `customer: Customer, ctx: EventContext`                     |
+| `customerUpdated`                                                                                                       | `customer: Customer, previous: Customer, ctx: EventContext` |
+| `customerDeleted`                                                                                                       | `customerId: string, ctx: EventContext`                     |
+| `memberCreated`                                                                                                         | `member: Member, ctx: EventContext`                         |
+| `memberUpdated`                                                                                                         | `member: Member, previous: Member, ctx: EventContext`       |
+| `memberDeleted`                                                                                                         | `memberId: string, ctx: EventContext`                       |
+
+Listeners may omit trailing arguments. `ctx.principal` is the caller or
+`null` for an unauthenticated action. `ctx.source` uses the order's source
+name, then the calling gateway credential's name, then `null`. Customer
+and member events have no order, so a staff edit has a null source.
 
 Server context (`ctx` in API handlers): `ctx.principal` (the caller, `null`
 only when unresolved: treat as unauthenticated), `ctx.db`, `ctx.session`,
