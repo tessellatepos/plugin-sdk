@@ -1,8 +1,98 @@
 # @tessellatepos/plugin-sdk
 
-Contract surface for Tessellate POS plugins: types, mount points, hooks and
-events, plus the build tooling plugins use and the helper the host uses to
-load them.
+Everything a plugin needs to extend Tessellate, an open source point-of-sale
+platform. A plugin can add screens and cart panels, API routes, database
+tables, tenders, payment processors and sign-in methods, and can run code
+before or after orders and payments.
+
+The package holds the types, mount points, hooks and events, the Vite plugin
+that builds a plugin, and a client for the store's API gateway.
+
+## Install
+
+```sh
+npm install @tessellatepos/plugin-sdk @tessellatepos/sdk
+npm install --save-dev vite@7 react@19 @types/react@19 typescript
+```
+
+The package is ESM only and in alpha: any release can change the API, so pin an
+exact version, and match it to the Tessellate version you run.
+
+## Quick start
+
+This plugin shows a note under the cart and logs each completed payment. It is
+four files.
+
+`package.json` is also the plugin's manifest. The backend skips a plugin
+without `name`, `version`, `main`, `engines.tessellate` and
+`tessellate.permissions`:
+
+```json
+{
+    "name": "hello-tessellate",
+    "version": "0.1.0",
+    "type": "module",
+    "main": "dist/index.js",
+    "engines": { "tessellate": "0.0.3-alpha" },
+    "tessellate": { "permissions": ["CART"] },
+    "scripts": { "build": "vite build" }
+}
+```
+
+`vite.config.ts` builds both halves of the plugin:
+
+```ts
+import { defineConfig } from "vite";
+import { tessellatePlugin } from "@tessellatepos/plugin-sdk/vite";
+
+export default defineConfig({ plugins: [tessellatePlugin()] });
+```
+
+`index.ts` runs in the backend:
+
+```ts
+import { events, type ServerPlugin } from "@tessellatepos/plugin-sdk/server";
+
+export default function register(plugin: ServerPlugin) {
+    plugin.on(events.paymentCompleted, (order, method) => {
+        console.log(`Order ${order.id} was paid by ${method}`);
+    });
+}
+```
+
+`src/client.tsx` runs in the till:
+
+```tsx
+import {
+    PluginUIMountPoint,
+    type FrontendPlugin,
+    type PluginContext,
+} from "@tessellatepos/plugin-sdk";
+import { convertCentsToDollars } from "@tessellatepos/sdk";
+
+function CartNote({ context }: { context: PluginContext }) {
+    return <p>Subtotal: ${convertCentsToDollars(context.cart.getTotal())}</p>;
+}
+
+export default function register(plugin: FrontendPlugin) {
+    plugin.register("ui", {
+        mount: PluginUIMountPoint.CART_SIDEBAR,
+        component: CartNote,
+    });
+}
+```
+
+Run `npm run build`, then copy `package.json` and `dist/` to
+`plugins/hello-tessellate/` in the backend's working directory
+(`/app/plugins/hello-tessellate/` in the Docker image) and restart the backend.
+The folder name must match `name`. The log says
+`Activated plugin "hello-tessellate"`.
+
+[plugin-example](https://github.com/tessellatepos/plugin-example) is a complete
+plugin that uses almost every mount point, with a Docker setup to run it in and
+a release workflow.
+
+## Entry points
 
 | Entry                               | Used by                                     | Contents                                                                                                                     |
 | ----------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -132,15 +222,8 @@ customer id and look the rest up when required.
 
 ## Building a plugin
 
-```ts
-// vite.config.ts
-import { defineConfig } from "vite";
-import { tessellatePlugin } from "@tessellatepos/plugin-sdk/vite";
-
-export default defineConfig({ plugins: [tessellatePlugin()] });
-```
-
-`vite build` then produces:
+With the `vite.config.ts` from the [quick start](#quick-start), `vite build`
+produces:
 
 - `dist/client.js` from `src/client.tsx`, which the frontend imports. It
   doesn't bundle `react`, `react/jsx-runtime`, `@tessellatepos/sdk` or
@@ -503,3 +586,7 @@ exposeSharedModules({
 
 If the host's copy lacks an export the plugin was built against (an older
 SDK), the plugin logs a warning naming it.
+
+## License
+
+[Apache-2.0](https://github.com/tessellatepos/plugin-sdk/blob/main/LICENSE)
