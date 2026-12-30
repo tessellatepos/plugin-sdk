@@ -1,6 +1,6 @@
 {
     "name": "@tessellatepos/plugin-sdk",
-    "version": "0.0.3-alpha",
+    "version": "0.0.4-alpha",
     "description": "Curated contract surface for Tessellate POS plugins (client + server).",
     "author": "Tessellate POS <tessellate@travisfriesen.ca>",
     "license": "Apache-2.0",
@@ -47,7 +47,7 @@
         "lint:fix": "prettier . --write && eslint . --fix"
     },
     "dependencies": {
-        "@tessellatepos/sdk": "0.0.3-alpha",
+        "@tessellatepos/sdk": "0.0.4-alpha",
         "openapi-typescript": "7.13.0"
     },
     "peerDependencies": {
