@@ -33,7 +33,7 @@ without `name`, `version`, `main`, `engines.tessellate` and
     "version": "0.1.0",
     "type": "module",
     "main": "dist/index.js",
-    "engines": { "tessellate": "0.0.3-alpha" },
+    "engines": { "tessellate": "0.0.4-alpha" },
     "tessellate": { "permissions": ["CART"] },
     "scripts": { "build": "vite build" }
 }

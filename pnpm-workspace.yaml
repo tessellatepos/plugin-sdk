@@ -3,3 +3,4 @@ allowBuilds:
 minimumReleaseAgeExclude:
     - "@tessellatepos/sdk@0.0.1-alpha"
     - "@tessellatepos/sdk@0.0.3-alpha"
+    - "@tessellatepos/sdk@0.0.4-alpha"
